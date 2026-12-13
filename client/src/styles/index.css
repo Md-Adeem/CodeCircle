@@ -1,0 +1,17 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+:root { color-scheme:light; --canvas:250 250 250; --panel:255 255 255; --ink:24 24 27; --muted:82 82 91; --line:228 228 231; }
+.dark { color-scheme:dark; --canvas:16 17 20; --panel:28 29 34; --ink:250 250 250; --muted:161 161 170; --line:55 55 62; }
+html { scroll-behavior:smooth; scroll-padding-top:6rem; }
+body { @apply bg-canvas text-ink antialiased; margin:0; min-width:320px; }
+:focus-visible { outline: 3px solid #F97316; outline-offset:4px; }
+::selection { background:#FED7AA; color:#431407; }
+@media (prefers-reduced-motion:reduce) { *, *::before, *::after { scroll-behavior:auto!important; animation:none!important; transition:none!important; } }
+@layer components {
+ .shell { @apply mx-auto w-full max-w-7xl px-5 sm:px-8 lg:px-12; }
+ .surface { @apply rounded-2xl border border-line bg-panel; }
+ .btn-primary { @apply inline-flex items-center justify-center gap-2 rounded-xl bg-brand-dark px-5 py-3 text-sm font-semibold text-white transition hover:bg-orange-800 dark:bg-brand dark:text-zinc-950 dark:hover:bg-orange-400; }
+ .btn-secondary { @apply inline-flex items-center justify-center gap-2 rounded-xl border border-line bg-panel px-5 py-3 text-sm font-semibold transition hover:border-brand; }
+ .eyebrow { @apply text-xs font-semibold uppercase tracking-[0.18em] text-brand-dark dark:text-orange-400; }
+}

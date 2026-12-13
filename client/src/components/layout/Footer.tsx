@@ -1,0 +1,3 @@
+import { Link } from 'react-router-dom';
+import { Logo } from '../ui/Logo';
+export function Footer(){return <footer className="border-t border-line"><div className="shell flex flex-wrap items-center justify-between gap-5 py-8"><div><Logo/><p className="mt-2 text-sm text-muted">Learn together. Compete anonymously. Grow into a developer.</p></div><div className="flex gap-5 text-sm text-muted"><Link to="/status">System status</Link><Link to="/register">Join the circle</Link></div><p className="w-full text-xs text-muted">© {new Date().getFullYear()} CodeCircle · Sprint 1 development preview</p></div></footer>}
