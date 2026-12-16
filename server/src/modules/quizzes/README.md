@@ -1,3 +1,3 @@
-# quizzes
+# Quiz content
 
-Reserved module. No routes, models or persistence implemented in Sprint 1. See docs/architecture.md.
+Question bank, versioned daily publication and safe student schedule metadata. Sprint 4 attempt routes consume the immutable snapshot for server scoring and post-close review.

@@ -1,3 +1,3 @@
 # leaderboard
 
-Reserved for later sprint implementation. See docs/architecture.md.
+Authenticated daily/weekly leaderboard in Leaderboard.tsx.

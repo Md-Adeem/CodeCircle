@@ -1,3 +1,1 @@
-# rewards
-
-Reserved module. No routes, models or persistence implemented in Sprint 1. See docs/architecture.md.
+Reward models, routes, storage, rules and transactional service live here. See docs/sprint-6.md.

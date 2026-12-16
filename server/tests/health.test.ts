@@ -4,7 +4,7 @@ import { createApp } from '../src/app.js';
 import { readConfig } from '../src/config/env.js';
 const config=readConfig({NODE_ENV:'test'});
 describe('health API',()=>{
- it('reports live without a configured DB',async()=>{const r=await request(createApp(config,()=> 'not_configured')).get('/api/v1/health');expect(r.status).toBe(200);expect(r.body.database).toBe('not_configured');});
+ it('reports live without a configured DB',async()=>{const r=await request(createApp(config,()=> 'not_configured')).get('/api/v1/health');expect(r.status).toBe(200);expect(r.body.database).toBe('not_configured');expect(r.headers['x-request-id']).toMatch(/^[a-f0-9-]{36}$/);expect(r.headers['x-content-type-options']).toBe('nosniff');});
  it('returns 503 when DB is unavailable',async()=>{const r=await request(createApp(config,()=> 'disconnected')).get('/api/v1/ready');expect(r.status).toBe(503);});
  it('returns 200 when DB is connected (stub)',async()=>{const r=await request(createApp(config,()=> 'connected')).get('/api/v1/ready');expect(r.status).toBe(200);});
  it('rejects an unapproved browser origin',async()=>{const r=await request(createApp(config)).get('/api/v1/health').set('Origin','https://untrusted.example');expect(r.status).toBe(403);});

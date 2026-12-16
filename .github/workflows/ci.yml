@@ -1,17 +1,42 @@
 name: CI
-on:
-  push:
-  pull_request:
+on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TEST_MONGODB_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      # The first local npm install generates package-lock.json. Commit it; CI uses npm ci thereafter.
-      - run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
+      - run: npm ci --include=dev
+      - name: Start isolated MongoDB replica set
+        run: |
+          docker run -d --name cc-mongo -p 127.0.0.1:27017:27017 mongo:7 --replSet rs0 --bind_ip_all
+          for i in $(seq 1 30); do docker exec cc-mongo mongosh --quiet --eval 'db.adminCommand({ping:1})' && break; sleep 2; done
+          docker exec cc-mongo mongosh --quiet --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"127.0.0.1:27017"}]})'
+          for i in $(seq 1 30); do docker exec cc-mongo mongosh --quiet --eval 'if(!db.hello().isWritablePrimary) quit(1)' && exit 0; sleep 2; done
+          exit 1
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: 60-student concurrency test
+        run: npm run test -w @codecircle/server -- tests/pilot.mongo.test.ts
+        env:
+          RUN_PILOT_LOAD: '1'
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-test-report
+          path: test-results/
+          if-no-files-found: ignore
+      - name: Dependency advisory scan (high severity)
+        run: npm audit --audit-level=high
+      - if: always()
+        run: docker rm -f cc-mongo || true

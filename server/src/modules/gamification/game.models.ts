@@ -1,0 +1,15 @@
+import { Schema,model } from 'mongoose';
+const id={type:Schema.Types.ObjectId,required:true,immutable:true} as const;
+const text={type:String,required:true,immutable:true} as const;
+const num={type:Number,required:true,immutable:true} as const;
+const coinSchema=new Schema({userId:id,quizId:{...id,required:false},attemptId:{...id,required:false},rewardId:{...id,required:false},redemptionId:{...id,required:false},note:{type:String,immutable:true},day:text,week:text,amount:num,reason:{type:String,enum:['quiz_completion','placement','consecutive_bonus','reward_redemption','admin_correction'],required:true,immutable:true},idempotencyKey:{...text,unique:true},actor:{...text,default:'system:quiz-settlement'}},{timestamps:{createdAt:true,updatedAt:false}});
+coinSchema.pre('validate',function(){if(this.reason==='admin_correction'){if(!this.note||!Number.isSafeInteger(this.amount)||this.amount===0||this.quizId||this.rewardId||this.redemptionId||!this.actor.startsWith('admin:'))this.invalidate('reason','Invalid correction ledger event');}else if(this.reason==='reward_redemption'){if(!this.rewardId||!this.redemptionId||this.amount>=0||this.quizId||this.attemptId)this.invalidate('reason','Invalid redemption ledger event');}else if(!this.quizId||!this.attemptId||this.amount<=0||this.rewardId||this.redemptionId)this.invalidate('reason','Invalid earning ledger event');});
+coinSchema.index({userId:1,createdAt:-1,_id:-1});coinSchema.index({userId:1,week:1,day:1});
+export const CoinTransaction=model('CoinTransaction',coinSchema);
+const xpSchema=new Schema({userId:id,quizId:id,attemptId:id,day:text,amount:num,reason:text,idempotencyKey:{...text,unique:true},actor:{...text,default:'system:quiz-settlement'}},{timestamps:{createdAt:true,updatedAt:false}});
+xpSchema.index({userId:1,createdAt:-1});export const XpEvent=model('XpEvent',xpSchema);
+const standingSchema=new Schema({userId:id,quizId:id,attemptId:id,day:text,week:text,username:text,rank:num,score:num,total:num,elapsedMs:num,xp:num,completionCoins:num,placementCoins:num,bonusCoins:num,top3Run:num,winRun:num},{timestamps:{createdAt:true,updatedAt:false}});
+standingSchema.index({quizId:1,userId:1},{unique:true});standingSchema.index({day:1,rank:1,username:1});standingSchema.index({week:1,userId:1});standingSchema.index({userId:1,day:-1});
+standingSchema.index({day:1,userId:1});
+export const DailyStanding=model('DailyStanding',standingSchema);
+export const gameModels=[CoinTransaction,XpEvent,DailyStanding];

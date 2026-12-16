@@ -1,0 +1,5 @@
+# Verification record — v0.7.0
+
+Executed during packaging: TypeScript/TSX syntax transpilation (80 files), JSON parsing, relative import resolution, YAML parsing, previous source-file retention check, and strict standalone compilation of five dependency-free rule/crypto modules using available global TypeScript. 29 standalone assertions passed (session epochs, admin session age, signed correction boundaries, password hashing and tokens, deadline/scoring, rank/cap rules and resource validation). These are not the full project typecheck or test suite.
+
+Network blocker: `npm view express version --fetch-retries=0 --fetch-timeout=3000` failed with EAI_AGAIN DNS resolution; offline installation failed ENOTCACHED for @playwright/test. No node_modules or dependency lockfile was generated. Full typecheck/build, Vitest/Supertest, MongoDB transaction/concurrency, browser/Playwright, npm advisory scan, SMTP, S3, accessibility/manual testing and backup restore remain unexecuted. CI workflow is supplied but has not run. The 60-student p95 target is not measured. Use the README and production readiness checklist before launch.

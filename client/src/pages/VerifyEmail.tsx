@@ -1,0 +1,11 @@
+import { useState,useEffect,type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import { MailCheck } from 'lucide-react';
+import { authRequest,type AuthMessage } from '../features/auth/api';
+export function VerifyEmail(){
+ const [token]=useState(()=>new URLSearchParams(window.location.hash.slice(1)).get('token')??'');
+ const [password,setPassword]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[success,setSuccess]=useState(false);
+ useEffect(()=>{if(window.location.hash)window.history.replaceState(window.history.state,'',window.location.pathname+window.location.search);},[]);
+ async function submit(e:FormEvent){e.preventDefault();setBusy(true);setError('');try{await authRequest<AuthMessage>('auth/verify',{token,password});setPassword('');setSuccess(true);}catch(e){setError(e instanceof Error?e.message:'Verification failed');}finally{setBusy(false);}}
+ return <main id="main-content" className="shell py-16"><section className="surface mx-auto max-w-md p-7"><MailCheck className="text-brand-dark dark:text-brand" size={32}/><h1 className="mt-4 font-display text-3xl font-bold">{success?'Email verified':'Verify your email'}</h1>{success?<><p className="mt-4 text-muted">Your account is ready.</p><Link className="btn-primary mt-5" to="/sign-in">Continue to sign in</Link></>:!token?<p className="mt-4 text-muted">Open the verification link from your email. If you already opened or refreshed it, request a new link.</p>:<form onSubmit={submit} className="mt-5 grid gap-4"><p className="text-sm text-muted">Confirm the password you chose when you registered. Your link expires in 30 minutes.</p><label className="text-sm font-medium">Password<input type="password" required maxLength={128} autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} className="mt-1 w-full rounded-xl border border-line bg-canvas p-3"/></label>{error&&<p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p>}<button className="btn-primary disabled:opacity-50" disabled={busy}>{busy?'Verifying…':'Verify email'}</button></form>}{!success&&<Link className="mt-5 block text-sm underline" to="/resend-verification">Request a new verification link</Link>}</section></main>;
+}

@@ -1,3 +1,3 @@
 # dashboard
 
-Reserved for later sprint implementation. See docs/architecture.md.
+Live dashboard in pages/Dashboard.tsx; private wallet in CoinHistory.tsx.

@@ -1,3 +1,1 @@
-# rewards
-
-Reserved for later sprint implementation. See docs/architecture.md.
+Student catalog and confirmation flow. See Rewards.tsx.

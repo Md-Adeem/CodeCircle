@@ -1,3 +1,3 @@
 # leaderboard
 
-Reserved module. No routes, models or persistence implemented in Sprint 1. See docs/architecture.md.
+Daily/weekly leaderboard endpoints implemented in gamification/game.routes.ts using DailyStanding snapshots. See docs/sprint-5.md.

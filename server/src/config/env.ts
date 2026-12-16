@@ -1,12 +1,25 @@
+import {readAdminSecrets} from '../modules/security/totp.js';
 import { z } from 'zod';
+import {readStorageConfig,type StorageConfig} from '../modules/rewards/resource.storage.js';
+import { readGameRules } from '../modules/gamification/game.config.js';
+import type { GameRules } from '../modules/gamification/game.rules.js';
 const schema = z.object({
   NODE_ENV: z.enum(['development','test','production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(5000),
   CLIENT_ORIGIN: z.string().default('http://localhost:5173,http://localhost:4173'),
   MONGODB_URI: z.string().trim().default('').refine(v=>v===''||/^mongodb(?:\+srv)?:\/\//.test(v),'Must be a MongoDB connection URI'),
+  APP_ORIGIN: z.string().url().default('http://localhost:5173'),
+  MAIL_MODE: z.enum(['dev','smtp']).default('dev'),
+  SMTP_HOST: z.string().default(''),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+  SMTP_SECURE: z.enum(['true','false']).default('false').transform(v=>v==='true'),
+  SMTP_USER: z.string().default(''),
+  SMTP_PASSWORD: z.string().default(''),
+  MAIL_FROM: z.string().default(''),
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(3).default(0),
   REQUIRE_DATABASE: z.enum(['true','false']).default('false').transform(v=>v==='true'),
 });
-export type Config = { nodeEnv:'development'|'test'|'production'; port:number; allowedOrigins:string[]; mongoUri:string; requireDatabase:boolean };
+export type Config = { adminTotpSecrets?:ReadonlyMap<string,string>; betaInviteCode?:string; storage:StorageConfig; gameRules:GameRules; nodeEnv:'development'|'test'|'production'; port:number; allowedOrigins:string[]; mongoUri:string; requireDatabase:boolean; appOrigin:string; mailMode:"dev"|"smtp"; smtp:{host:string;port:number;secure:boolean;user:string;password:string;from:string}; trustProxyHops:number };
 export function readConfig(input:NodeJS.ProcessEnv):Config {
  const r=schema.safeParse(input);
  if(!r.success) throw new Error(`Invalid environment configuration: ${r.error.issues.map(i=>i.path.join('.')).join(', ')}`);
@@ -16,5 +29,24 @@ export function readConfig(input:NodeJS.ProcessEnv):Config {
  });
  const requireDatabase=d.REQUIRE_DATABASE||d.NODE_ENV==='production';
  if(requireDatabase&&!d.MONGODB_URI) throw new Error('MONGODB_URI is required when database access is mandatory');
- return {nodeEnv:d.NODE_ENV,port:d.PORT,allowedOrigins,mongoUri:d.MONGODB_URI,requireDatabase};
+ const appUrl=new URL(d.APP_ORIGIN);
+ if(appUrl.origin!==d.APP_ORIGIN||!allowedOrigins.includes(d.APP_ORIGIN)) throw new Error('APP_ORIGIN must be an exact allowed origin (no trailing slash)');
+ if(d.MAIL_MODE==='dev'&&allowedOrigins.some(origin=>!['localhost','127.0.0.1','[::1]'].includes(new URL(origin).hostname))) throw new Error('Dev email mode is restricted to loopback origins');
+ if(d.NODE_ENV==='production'&&d.MAIL_MODE!=='smtp') throw new Error('Production requires SMTP email delivery');
+ if(d.MAIL_MODE==='smtp'&&(!d.SMTP_HOST||!d.SMTP_USER||!d.SMTP_PASSWORD||!d.MAIL_FROM)) throw new Error('SMTP settings are required');
+ const adminTotpSecrets=readAdminSecrets(input.ADMIN_TOTP_SECRETS_JSON);
+ const betaInviteCode=input.BETA_INVITE_CODE?.trim()??'';
+ if(betaInviteCode&&(betaInviteCode.length<16||betaInviteCode.length>128))throw new Error('BETA_INVITE_CODE must contain 16–128 characters');
+ if(d.NODE_ENV==='production'){
+  if(!adminTotpSecrets.size)throw new Error('Production requires administrator TOTP secrets');
+  if(!betaInviteCode)throw new Error('Production beta requires a registration invite code');
+  if(allowedOrigins.length!==1)throw new Error('Production beta uses one canonical HTTPS frontend origin');
+  if(!/^mongodb\+srv:\/\//.test(d.MONGODB_URI))throw new Error('Production beta requires an Atlas SRV connection');
+  const atlasUrl=new URL(d.MONGODB_URI);
+  if(!atlasUrl.username||!atlasUrl.password||atlasUrl.pathname==='/'||!atlasUrl.pathname)throw new Error('Use an authenticated Atlas URI with an explicit database name');
+  for(const [key,value] of atlasUrl.searchParams)if((/^(tls|ssl)$/i.test(key)&&value.toLowerCase()==='false')||(/^(tlsAllowInvalidCertificates|tlsAllowInvalidHostnames|tlsInsecure)$/i.test(key)&&value.toLowerCase()==='true'))throw new Error('Production requires verified MongoDB TLS');
+  if(d.SMTP_PORT===465&&!d.SMTP_SECURE)throw new Error('SMTP port 465 requires SMTP_SECURE=true');
+  if(/localhost|example\.com|\.invalid/i.test(appUrl.hostname))throw new Error('Set the actual production frontend origin');
+ }
+ return {adminTotpSecrets,betaInviteCode,storage:readStorageConfig(input),gameRules:readGameRules(input.GAME_RULES_JSON),appOrigin:d.APP_ORIGIN,mailMode:d.MAIL_MODE,smtp:{host:d.SMTP_HOST,port:d.SMTP_PORT,secure:d.SMTP_SECURE,user:d.SMTP_USER,password:d.SMTP_PASSWORD,from:d.MAIL_FROM},trustProxyHops:d.TRUST_PROXY_HOPS,nodeEnv:d.NODE_ENV,port:d.PORT,allowedOrigins,mongoUri:d.MONGODB_URI,requireDatabase};
 }

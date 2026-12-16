@@ -15,3 +15,9 @@ body { @apply bg-canvas text-ink antialiased; margin:0; min-width:320px; }
  .btn-secondary { @apply inline-flex items-center justify-center gap-2 rounded-xl border border-line bg-panel px-5 py-3 text-sm font-semibold transition hover:border-brand; }
  .eyebrow { @apply text-xs font-semibold uppercase tracking-[0.18em] text-brand-dark dark:text-orange-400; }
 }
+button:disabled { opacity:.5; cursor:not-allowed; }
+
+/* Sprint 7: visible keyboard focus, touch targets and forced-colors support. */
+button, .btn-primary, .btn-secondary { min-height:44px; }
+#main-content:focus { outline:none; }
+@media (forced-colors:active) { :focus-visible { outline:3px solid Highlight; } button:disabled { opacity:1; color:GrayText; } }

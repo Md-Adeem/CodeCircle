@@ -1,0 +1,14 @@
+import {Schema,model} from 'mongoose';
+const resourceSchema=new Schema({key:{type:String,required:true},filename:{type:String,required:true},mime:{type:String,required:true,enum:['application/pdf','text/plain']},bytes:{type:Number,required:true},sha256:{type:String,required:true}},{_id:false});
+const changeSchema=new Schema({actor:{type:Schema.Types.ObjectId,required:true},action:{type:String,required:true},at:{type:Date,required:true},detail:{type:String,required:true}},{_id:false});
+const rewardSchema=new Schema({title:{type:String,required:true},description:{type:String,required:true},category:{type:String,required:true},coinCost:{type:Number,required:true,min:1},stock:{type:Number,required:true,min:0},redeemedCount:{type:Number,required:true,default:0},status:{type:String,enum:['draft','published','archived'],default:'draft',required:true},revision:{type:Number,required:true,default:1},resource:{type:resourceSchema,default:undefined},history:{type:[changeSchema],default:[]}},{timestamps:true});
+rewardSchema.index({status:1,createdAt:-1,_id:-1});
+export const Reward=model('Reward',rewardSchema);
+const id={type:Schema.Types.ObjectId,required:true,immutable:true} as const;
+const redemptionSchema=new Schema({userId:id,rewardId:id,title:{type:String,required:true,immutable:true},coinCost:{type:Number,required:true,immutable:true},entitlementId:id},{timestamps:{createdAt:true,updatedAt:false}});
+redemptionSchema.index({userId:1,rewardId:1},{unique:true});redemptionSchema.index({userId:1,createdAt:-1,_id:-1});
+export const Redemption=model('Redemption',redemptionSchema);
+const entitlementSchema=new Schema({userId:id,rewardId:id,redemptionId:id,title:{type:String,required:true,immutable:true},resource:{type:resourceSchema,required:true,immutable:true}},{timestamps:{createdAt:true,updatedAt:false}});
+entitlementSchema.index({userId:1,rewardId:1},{unique:true});entitlementSchema.index({redemptionId:1},{unique:true});entitlementSchema.index({userId:1,createdAt:-1,_id:-1});
+export const Entitlement=model('Entitlement',entitlementSchema);
+export const rewardModels=[Reward,Redemption,Entitlement];

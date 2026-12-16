@@ -1,3 +1,1 @@
-# library
-
-Reserved module. No routes, models or persistence implemented in Sprint 1. See docs/architecture.md.
+Library entitlement and download routes are implemented in modules/rewards/reward.routes.ts to share storage and transactional ownership.

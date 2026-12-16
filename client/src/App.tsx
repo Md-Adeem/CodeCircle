@@ -1,8 +1,22 @@
-import { Routes, Route, Link } from 'react-router-dom';
+import {useEffect} from 'react';
+import { Routes, Route, Link,useLocation } from 'react-router-dom';
 import { Header } from './components/layout/Header';
 import { Footer } from './components/layout/Footer';
 import { Landing } from './pages/Landing';
 import { Preview } from './pages/Preview';
 import { Account } from './pages/Account';
+import { VerifyEmail } from './pages/VerifyEmail';
+import { Dashboard,Admin,Protected } from './pages/Dashboard';
+import { Arena } from './features/arena/Arena';
+import { GameAdmin } from './features/admin/GameAdmin';
+import { Leaderboard } from './features/leaderboard/Leaderboard';
+import { CoinHistory } from './features/dashboard/CoinHistory';
+import {Rewards} from './features/rewards/Rewards';
+import {Library} from './features/library/Library';
+import {RewardAdmin} from './features/admin/RewardAdmin';
+import {Recovery} from './pages/Recovery';
+import {Moderation} from './features/admin/Moderation';
+import { Beta } from './pages/Beta';
+import { Pilot } from './features/admin/Pilot';
 import { Status } from './pages/Status';
-export default function App(){return <div className="flex min-h-screen flex-col"><a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-panel focus:p-3">Skip to content</a><Header/><div className="flex-1"><Routes><Route path="/" element={<Landing/>}/><Route path="/preview" element={<Preview/>}/><Route path="/sign-in" element={<Account/>}/><Route path="/register" element={<Account register/>}/><Route path="/status" element={<Status/>}/><Route path="*" element={<main id="main-content" className="shell py-20"><h1 className="text-3xl font-bold">Page not found</h1><Link to="/" className="btn-primary mt-5">Go home</Link></main>}/></Routes></div><Footer/></div>}
+export default function App(){const {pathname}=useLocation();useEffect(()=>{const main=document.getElementById('main-content');if(main){main.setAttribute('tabindex','-1');main.focus({preventScroll:true});}},[pathname]);return <div className="flex min-h-screen flex-col"><a href="#main-content" onClick={e=>{const main=document.getElementById('main-content');if(main){e.preventDefault();main.setAttribute('tabindex','-1');main.focus();main.scrollIntoView();}}} className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-panel focus:p-3">Skip to content</a><Header/><div className="flex-1"><Routes><Route path="/" element={<Landing/>}/><Route path="/beta" element={<Beta/>}/><Route path="/preview" element={<Preview/>}/><Route path="/sign-in" element={<Account key="login"/>}/><Route path="/register" element={<Account key="register" register/>}/><Route path="/resend-verification" element={<Account key="resend" resend/>}/><Route path="/forgot-password" element={<Recovery key="forgot"/>}/><Route path="/reset-password" element={<Recovery key="reset" reset/>}/><Route path="/admin/pilot" element={<Protected admin><Pilot/></Protected>}/><Route path="/admin/moderation" element={<Protected admin><Moderation/></Protected>}/><Route path="/verify-email" element={<VerifyEmail/>}/><Route path="/dashboard" element={<Protected><Dashboard/></Protected>}/><Route path="/arena" element={<Protected><Arena/></Protected>}/><Route path="/arena/:quizId" element={<Protected><Arena/></Protected>}/><Route path="/leaderboard" element={<Protected><Leaderboard/></Protected>}/><Route path="/coins" element={<Protected><CoinHistory/></Protected>}/><Route path="/rewards" element={<Protected><Rewards/></Protected>}/><Route path="/library" element={<Protected><Library/></Protected>}/><Route path="/admin/rewards" element={<Protected admin><RewardAdmin/></Protected>}/><Route path="/admin/game" element={<Protected admin><GameAdmin/></Protected>}/><Route path="/admin" element={<Protected admin><Admin/></Protected>}/><Route path="/status" element={<Status/>}/><Route path="*" element={<main id="main-content" className="shell py-20"><h1 className="text-3xl font-bold">Page not found</h1><Link to="/" className="btn-primary mt-5">Go home</Link></main>}/></Routes></div><Footer/></div>}

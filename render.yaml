@@ -1,0 +1,54 @@
+services:
+  - type: web
+    name: codecircle-api
+    runtime: node
+    plan: starter
+    region: singapore
+    autoDeployTrigger: "off"
+    buildCommand: npm ci --include=dev && npm run build -w @codecircle/server
+    startCommand: npm start
+    healthCheckPath: /api/v1/ready
+    numInstances: 1
+    envVars:
+      - key: NODE_VERSION
+        value: ">=22.12.0 <23"
+      - key: NODE_ENV
+        value: production
+      - key: REQUIRE_DATABASE
+        value: 'true'
+      - key: TRUST_PROXY_HOPS
+        value: '0'
+      - key: MONGODB_URI
+        sync: false
+      - key: CLIENT_ORIGIN
+        sync: false
+      - key: APP_ORIGIN
+        sync: false
+      - key: MAIL_MODE
+        value: smtp
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: '587'
+      - key: SMTP_SECURE
+        value: 'false'
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: RESOURCE_STORAGE
+        value: s3
+      - key: RESOURCE_S3_BUCKET
+        sync: false
+      - key: RESOURCE_S3_REGION
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: ADMIN_TOTP_SECRETS_JSON
+        sync: false
+      - key: BETA_INVITE_CODE
+        sync: false

@@ -1,3 +1,4 @@
+import {log} from './logging.js';
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 export const notFound:RequestHandler=(_req,res)=>{res.status(404).json({error:{code:'NOT_FOUND',message:'Route not found'}});};
 export const errorHandler:ErrorRequestHandler=(error,_req,res,next)=>{
@@ -7,6 +8,6 @@ export const errorHandler:ErrorRequestHandler=(error,_req,res,next)=>{
  if(e.type==='entity.too.large'){res.status(413).json({error:{code:'PAYLOAD_TOO_LARGE',message:'Request body too large'}});return;}
  if(e.message==='ORIGIN_DENIED'){res.status(403).json({error:{code:'ORIGIN_DENIED',message:'Origin not allowed'}});return;}
  // Do not include request payloads, connection strings or stack traces in responses/logs.
- console.error('Unhandled API error');
+ log('error','unhandled_api_error',{requestId:res.locals.requestId??'unknown'});
  res.status(500).json({error:{code:'INTERNAL_ERROR',message:'Unexpected server error'}});
 };

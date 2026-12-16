@@ -45,3 +45,18 @@ Orange #F97316, burnt orange #C2410C, dark #101114, dark panel #1C1D22, light #F
 ## Acceptance for Sprint 1
 
 Run the checklist. Sprint 2 begins only after local install, build, tests, browser checks and a real DB connection pass. Future beta targets (60 concurrent users, p95 ordinary API latency <500ms, no duplicate payouts or negative balances) remain goals, not measured claims.
+
+## Sprint 4 implementation addendum
+
+Arena now uses `QuizAttempt` records with immutable `quizRevision`, `startedAt`, `deadlineAt`, a nullable answer array, revision-based compare-and-set, server score, elapsed time, status and eligibility. Unique user/quiz index enforces one attempt. The API process sweeps expiries every five seconds; access paths also reconcile missed jobs. Published snapshot keys stay private until close; server derives scores. Admins cannot compete. See `sprint-4-arena.md` for final API contract and decisions. Leaderboards and ledger are future sprint work. All earlier sections describe the initial architecture and historical scope.
+
+## Sprint 5 implementation addendum
+
+Game engine: `gamification/game.rules.ts`, `game.config.ts`, `game.models.ts`, `game.service.ts`, `game.routes.ts`. All awards settle after quiz close in a single transaction; an ordered worker retries unfinished closed quizzes. CoinTransaction, XpEvent and DailyStanding provide ledger and ranking snapshots; cached balances and streaks are written atomically. Daily/weekly leaderboard, coin history, dashboard and read-only game operations APIs/UI now implemented. See `docs/sprint-5.md` for proposed policy, configuration, API, upgrade/backfill and limits. MongoDB transactions are mandatory for database-backed operation. Reward debits/redemption and compensating corrections are not yet implemented.
+
+## Sprint 6 implementation addendum
+
+Rewards are draft/published/archived catalog items with immutable private resource metadata, price, stock and revision. Redemption transaction atomically debits User, decrements stock, inserts signed CoinTransaction, Redemption and Entitlement; duplicate protection uses unique user/reward indexes and ledger event ID. Private file adapter uses local disk only in development or AWS S3 in production, with authenticated entitlement check and integrity-checked attachment delivery. See `sprint-6.md` for exact contracts, decisions and limits.
+
+## Sprint 8 addendum
+Production pilot: Vercel root deployment rewrites same-origin `/api` to one paid always-on Render Express service (Singapore); Atlas transaction cluster, private encrypted AWS S3, TLS SMTP. Mandatory production invite and per-admin TOTP secrets configured in backend environment; replay marker is consumed atomically and session carries seed digest to invalidate sessions on rotation. No client secrets or public storage URLs. `/api/v1/admin/pilot` derives aggregate metrics from existing records, no additional personal tracking. Runtime readiness checks DB connectivity via ping; existing structured logs and worker backlog support monitoring. CI must pass with committed lockfile, manual release of verified SHA plus staging smoke; real services and checks require founder setup. See `sprint-8-launch-runbook.md` and `beta-onboarding.md`.

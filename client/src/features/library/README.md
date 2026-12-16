@@ -1,3 +1,1 @@
-# library
-
-Reserved for later sprint implementation. See docs/architecture.md.
+Private library and redemption history. See Library.tsx.

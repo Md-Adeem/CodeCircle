@@ -1,0 +1,31 @@
+CODECIRCLE — DSA REVISION GUIDE
+Original pilot resource | Sprint 6 sample
+
+1. Arrays and hashing
+Arrays offer O(1) indexing; searching an unsorted array is O(n).
+A hash map can support expected O(1) lookup under ordinary assumptions.
+Practice: find two indices whose values sum to a target. Store values already visited.
+
+2. Binary search
+Requires a sorted search space or a monotone predicate. Each step discards half
+of the candidate interval, giving O(log n) comparisons. In Java, compute the
+midpoint as lo + (hi - lo) / 2 to avoid overflow in lo + hi.
+Practice: find the first index whose value is at least a target in a sorted array.
+
+3. Stacks and queues
+A stack is last-in, first-out; a queue is first-in, first-out.
+Practice: validate balanced brackets with a stack; perform level-order traversal
+of a tree with a queue. Java ArrayDeque supports both patterns.
+
+4. Graph traversal
+BFS uses a queue and finds shortest paths by edge count in an unweighted graph.
+DFS uses recursion or an explicit stack. With adjacency lists, both visit a graph
+in O(V + E) time, including traversal of all connected components if needed.
+Practice: count connected components and explain how visited tracking prevents loops.
+
+5. Interview checklist
+Explain the brute force solution, choose a better approach, state complexity,
+write readable code, then test empty inputs, duplicates, boundary values and overflow.
+Keep a mistake log and retry a problem without looking at the solution.
+
+This is a small original demo resource, not a comprehensive DSA curriculum.

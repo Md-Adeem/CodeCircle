@@ -6,3 +6,35 @@ coverage/
 !.env.example
 *.log
 .DS_Store
+
+.private-resources/
+
+playwright-report/
+test-results/
+
+
+# Local hosting configuration
+.vercel/
+.npmrc
+
+# Credentials and private keys
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+secrets.json
+
+# Database exports and backups
+backups/
+database-dumps/
+*.bson
+*.dump
+
+# Private project documentation
+private/
+docs/private/
+docs/CodeCircle_Master_PRD_v1.0.docx
+
+# Local distribution archives
+*.zip
