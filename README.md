@@ -25,8 +25,7 @@ NODE_ENV=development
 PORT=5000
 CLIENT_ORIGIN=http://localhost:5173,http://localhost:4173
 APP_ORIGIN=http://localhost:5173
-MONGODB_URI=mongodb+srv://USERNAME:ENCODED_PASSWORD@CLUSTER.mongodb.net/codecircle?retryWrites=true&w=majority
-REQUIRE_DATABASE=true
+
 MAIL_MODE=dev
 ```
 
