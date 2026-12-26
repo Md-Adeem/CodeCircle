@@ -1,3 +1,4 @@
+import {testDatabase} from './test-db.js';
 import {beforeAll,afterAll,describe,it,expect} from 'vitest';
 import request from 'supertest';
 import mongoose from 'mongoose';
@@ -11,7 +12,7 @@ import {Attempt} from '../src/modules/attempts/attempt.model.js';
 import {CoinTransaction} from '../src/modules/gamification/game.models.js';
 import {ModerationEvent} from '../src/modules/security/moderation.routes.js';
 import {hashPassword,digest,newToken} from '../src/modules/auth/crypto.js';
-const uri=process.env.TEST_MONGODB_URI,suite=uri?describe:describe.skip;
+const uri=testDatabase(),suite=uri?describe:describe.skip;
 suite('Security, moderation and corrections',()=>{
  const name='codecircle_security_test_'+randomUUID().replace(/-/g,'');const app=createApp(readConfig({NODE_ENV:'test'}),()=>mongoose.connection.readyState===1?'connected':'disconnected');const student=request.agent(app),admin=request.agent(app),other=request.agent(app),password='LongPassword123!';const post=(agent:typeof student,path:string,body:object)=>agent.post('/api/v1'+path).set('Origin','http://localhost:5173').set('X-CodeCircle-Request','1').send(body);let studentId:mongoose.Types.ObjectId,attemptId:string;
  beforeAll(async()=>{await mongoose.connect(uri!,{dbName:name,serverSelectionTimeoutMS:10000});await Promise.all([User.init(),Session.init(),Quiz.init(),Attempt.init(),CoinTransaction.init(),ModerationEvent.init()]);const passwordHash=await hashPassword(password);for(const [agent,username,role] of [[student,'PilotStudent','student'],[admin,'PilotAdmin','admin'],[other,'OtherStudent','student']] as const){const u=await User.create({email:username.toLowerCase()+'@example.com',username,usernameKey:username.toLowerCase(),passwordHash,role,verifiedAt:new Date()});if(role==='student'&&username==='PilotStudent')studentId=u._id;expect((await post(agent,'/auth/login',{email:u.email,password})).status).toBe(200);}

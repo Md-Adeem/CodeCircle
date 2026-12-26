@@ -1,0 +1,14 @@
+import {readFileSync,existsSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {resolve} from 'node:path';
+const root=fileURLToPath(new URL('../',import.meta.url));
+const read=p=>JSON.parse(readFileSync(resolve(root,p),'utf8'));
+const version=read('package.json').version;
+for(const p of ['client','server'])if(read(p+'/package.json').version!==version)throw Error('Workspace version differs: '+p);
+const [major,minor]=process.versions.node.split('.').map(Number);
+if(major!==22||minor<12)throw Error('Use a supported, current Node 22 patch (at least 22.12.0)');
+if(!existsSync(resolve(root,'package-lock.json')))throw Error('Missing committed package-lock.json: generate/review on Node 22, then commit. Do not bypass npm ci.');
+const lock=read('package-lock.json');
+if(lock.lockfileVersion!==3||lock.version!==version||lock.packages?.['']?.version!==version)throw Error('Root lockfile version/format mismatch');
+for(const p of ['client','server'])if(lock.packages?.[p]?.version!==version)throw Error('Workspace lockfile version differs: '+p);
+console.log('Release manifest and lockfile version verified:',version);

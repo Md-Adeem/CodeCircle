@@ -1,3 +1,4 @@
+import {testDatabase} from './test-db.js';
 import { beforeAll,afterAll,describe,it,expect } from 'vitest';
 import request from 'supertest';
 import mongoose from 'mongoose';
@@ -9,7 +10,7 @@ import { Session } from '../src/modules/auth/session.model.js';
 import { Question,Quiz } from '../src/modules/quizzes/content.models.js';
 import { hashPassword } from '../src/modules/auth/crypto.js';
 import { istDay } from '../src/modules/quizzes/content.validation.js';
-const uri=process.env.TEST_MONGODB_URI,suite=uri?describe:describe.skip;
+const uri=testDatabase(),suite=uri?describe:describe.skip;
 suite('Mongo-backed content lifecycle',()=>{
  const name='codecircle_content_test_'+randomUUID().replace(/-/g,'');
  const app=createApp(readConfig({NODE_ENV:'test'}),()=>mongoose.connection.readyState===1?'connected':'disconnected');

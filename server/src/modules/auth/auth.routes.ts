@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { emailSchema,passwordSchema } from './auth.validation.js';
 import { log } from '../../middleware/logging.js';
 import { Router,type RequestHandler,type Request,type Response } from 'express';
-import { rateLimit } from 'express-rate-limit';
+import {quota,identityKey,tokenKey,actorKey} from '../../middleware/rate-limits.js';
 import type { Config } from '../../config/env.js';
 import type { DatabaseState } from '../../config/database.js';
 import { User,accountView } from '../users/user.model.js';
@@ -28,12 +28,13 @@ export function authRoutes(config:Config,getState:()=>DatabaseState){
  const cookieOptions={httpOnly:true,secure:config.nodeEnv==='production',sameSite:'lax' as const,path:'/'};
  const mail=verificationMailer(config),storage=createStorage(config.storage);
  function sessionToken(req:Request){const value=req.headers.cookie?.split(';').map(v=>v.trim()).find(v=>v.startsWith(`${cookieName}=`))?.slice(cookieName.length+1);return value&&tokenPattern.test(value)?value:null;}
- const ready:RequestHandler=(_req,res,next)=>{res.set('Cache-Control','no-store');if(getState()!=='connected'){fail(res,503,'DATABASE_UNAVAILABLE','Connect MongoDB before using accounts.');return;}next();};
- const csrf:RequestHandler=(req,res,next)=>{if(req.method!=='GET'&&(!req.headers.origin||!config.allowedOrigins.includes(req.headers.origin)||req.get('X-CodeCircle-Request')!=='1'||!req.is('application/json'))){fail(res,403,'REQUEST_DENIED','Request origin or content type not allowed');return;}next();};
- const limit=rateLimit({windowMs:15*60_000,limit:300,standardHeaders:'draft-7',legacyHeaders:false,message:{error:{code:'RATE_LIMITED',message:'Too many account requests. Try again later.'}}});
- const identityLimit=rateLimit({windowMs:15*60_000,limit:12,keyGenerator:req=>createHash('sha256').update(typeof req.body?.email==='string'?req.body.email.trim().toLowerCase():'invalid').digest('hex'),standardHeaders:'draft-7',legacyHeaders:false,message:{error:{code:'RATE_LIMITED',message:'Too many requests for this account. Try again later.'}}});
+ const ready:RequestHandler=(_req,res,next)=>{if(getState()!=='connected'){fail(res,503,'DATABASE_UNAVAILABLE','Connect MongoDB before using accounts.');return;}next();};
+ const csrf:RequestHandler=(req,res,next)=>{if(!['GET','HEAD'].includes(req.method)&&(!req.headers.origin||!config.allowedOrigins.includes(req.headers.origin)||req.get('X-CodeCircle-Request')!=='1'||!req.is('application/json'))){fail(res,403,'REQUEST_DENIED','Request origin or content type not allowed');return;}next();};
+ const limit=quota(15*60_000,300);
+ const identityLimit=quota(15*60_000,12,identityKey);
+ const tokenLimit=quota(15*60_000,12,tokenKey);
  async function current(req:Request){const token=sessionToken(req);if(!token)return null;const session=await Session.findOne({tokenHash:digest(token),expiresAt:{$gt:new Date()}});if(!session)return null;const user=await User.findOne({_id:session.userId,verifiedAt:{$ne:null}});if(!user||!epochMatches(user.authVersion,session.authVersion))return null;if(user.role==='admin'&&(config.nodeEnv==='production'||config.adminTotpSecrets?.has(user.email))){const secret=config.adminTotpSecrets?.get(user.email);if(!secret||!session.adminMfa||session.adminMfaKeyId!==digest(secret))return null;}return {user,session};}
- const accountLimit=rateLimit({windowMs:60_000,limit:120,keyGenerator:(_req,res)=>String(res.locals.actorId),standardHeaders:'draft-7',legacyHeaders:false,message:{error:{code:'RATE_LIMITED',message:'Too many account requests'}}});
+ const accountLimit=quota(60_000,120,actorKey);
  const requireUser:RequestHandler=async(req,res,next)=>{const found=await current(req);if(!found){fail(res,401,'AUTH_REQUIRED','Please sign in');return;}res.locals.actorId=found.user._id;res.locals.authVersion=found.user.authVersion??0;res.locals.sessionCreatedAt=found.session.createdAt;res.locals.account=accountView(found.user);accountLimit(req,res,next);};
  const requireAdmin:RequestHandler=(_req,res,next)=>{if(res.locals.account?.role!=='admin'){fail(res,403,'FORBIDDEN','Administrator access required');return;}if(!adminSessionFresh(new Date(res.locals.sessionCreatedAt),new Date())){fail(res,401,'ADMIN_REAUTH_REQUIRED','Sign out and sign in again for administrator access.');return;}next();};
  router.use(['/auth','/me','/admin','/quizzes','/attempts','/leaderboards','/rewards'],ready,csrf);
@@ -56,7 +57,7 @@ export function authRoutes(config:Config,getState:()=>DatabaseState){
   if(!updated){res.json({message:'Wait 60 seconds before requesting another verification email.'});return;}
   try{res.json({message:'Verification email requested.',...await mail(p.data.email,token)});}catch{fail(res,503,'MAIL_UNAVAILABLE','Email delivery failed. Try again after 60 seconds.');}
  });
- router.post('/auth/verify',limit,async(req,res)=>{
+ router.post('/auth/verify',limit,tokenLimit,async(req,res)=>{
   const p=verifySchema.safeParse(req.body);if(!p.success){fail(res,400,'INVALID_INPUT','Enter a valid verification token and your password');return;}
   const verificationHash=digest(p.data.token),user=await User.findOne({verificationHash,verificationExpiresAt:{$gt:new Date()},verifiedAt:null}).select('+passwordHash');
   const valid=await checkPassword(p.data.password,user?.passwordHash??dummyHash);
@@ -82,7 +83,7 @@ export function authRoutes(config:Config,getState:()=>DatabaseState){
   const token=newToken();await Session.create({userId:user._id,authVersion:user.authVersion??0,adminMfa,adminMfaKeyId,tokenHash:digest(token),expiresAt:new Date(Date.now()+(user.role==='admin'?12*60*60*1000:SESSION_MS))});
   res.cookie(cookieName,token,{...cookieOptions,maxAge:user.role==='admin'?12*60*60*1000:SESSION_MS});res.json({user:accountView(user)});
  });
- const recoveryLimit=rateLimit({windowMs:15*60_000,limit:180,standardHeaders:'draft-7',legacyHeaders:false,message:{error:{code:'RATE_LIMITED',message:'Try again later.'}}});
+ const recoveryLimit=quota(15*60_000,180);
  router.post('/auth/forgot-password',recoveryLimit,identityLimit,async(req,res)=>{
   const p=z.object({email:emailSchema}).strict().safeParse(req.body);if(!p.success){fail(res,400,'INVALID_INPUT','Enter a valid email');return;}
   const message='If a verified account exists, a reset link will be sent. Check your inbox.';
@@ -91,7 +92,7 @@ export function authRoutes(config:Config,getState:()=>DatabaseState){
   if(!user){res.json({message});return;}
   try{const result=await mail(p.data.email,token,'reset');res.json({message,...result});}catch{log('warn','password_reset_delivery_failed');res.json({message});}
  });
- router.post('/auth/reset-password',recoveryLimit,async(req,res)=>{
+ router.post('/auth/reset-password',recoveryLimit,tokenLimit,async(req,res)=>{
   const p=z.object({token:z.string().regex(tokenPattern),password:passwordSchema}).strict().safeParse(req.body);if(!p.success){fail(res,400,'INVALID_INPUT','Enter a valid reset link and a password of at least 12 characters');return;}
   const resetHash=digest(p.data.token),passwordHash=await hashPassword(p.data.password);
   const user=await User.findOneAndUpdate({resetHash,resetExpiresAt:{$gt:new Date()},verifiedAt:{$ne:null}},{$set:{passwordHash},$inc:{authVersion:1},$unset:{resetHash:1,resetExpiresAt:1,resetSentAt:1}},{returnDocument:'after'});
@@ -99,7 +100,7 @@ export function authRoutes(config:Config,getState:()=>DatabaseState){
   await Session.deleteMany({userId:user._id,$or:[{authVersion:{$lt:user.authVersion}},{authVersion:{$exists:false}}]}).catch(()=>log('warn','old_session_cleanup_failed'));
   res.clearCookie(cookieName,cookieOptions);res.json({message:'Password reset. Sign in with your new password.'});
  });
- router.post('/auth/logout',async(req,res)=>{const token=sessionToken(req);if(token)await Session.deleteOne({tokenHash:digest(token)});res.clearCookie(cookieName,cookieOptions);res.status(204).end();});
+ router.post('/auth/logout',limit,async(req,res)=>{const token=sessionToken(req);if(token)await Session.deleteOne({tokenHash:digest(token)});res.clearCookie(cookieName,cookieOptions);res.status(204).end();});
  router.get('/me',requireUser,(_req,res)=>{res.json({user:res.locals.account});});
  router.use('/me',requireUser,gameMeRoutes(),libraryRoutes(storage));
  router.use('/rewards',requireUser,rewardsRoutes());

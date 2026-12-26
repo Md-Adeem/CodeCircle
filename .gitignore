@@ -11,30 +11,17 @@ coverage/
 
 playwright-report/
 test-results/
-
-
-# Local hosting configuration
+.ci-reports/
 .vercel/
-.npmrc
 
-# Credentials and private keys
+# Keep local operator credentials and database backups outside Git.
+*.env
+*.archive
+*.archive.gz
+*.archive.age*
+*.agekey
+*.gpg
+*.asc
 *.pem
-*.key
-*.p12
-*.pfx
-credentials.json
-secrets.json
-
-# Database exports and backups
+*.private.json
 backups/
-database-dumps/
-*.bson
-*.dump
-
-# Private project documentation
-private/
-docs/private/
-docs/CodeCircle_Master_PRD_v1.0.docx
-
-# Local distribution archives
-*.zip

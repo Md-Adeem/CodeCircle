@@ -1,6 +1,7 @@
+import {FileBudgetExceeded} from './pilot-files.js';
 import express,{Router,type RequestHandler,type Response} from 'express';
 import {z} from 'zod';
-import {rateLimit} from 'express-rate-limit';
+import {quota,actorKey} from '../../middleware/rate-limits.js';
 import { User } from '../users/user.model.js';
 import { Reward,Redemption,Entitlement } from './reward.models.js';
 import { redeemReward,RewardError } from './reward.service.js';
@@ -24,17 +25,27 @@ export function rewardsRoutes(){const r=Router();r.use(student);
 export function libraryRoutes(storage:ResourceStorage){const r=Router();r.use(['/library','/redemptions'],student);
  r.get('/library',async(req,res)=>{const page=listPage(req.query,res);if(page===null)return;const filter={userId:res.locals.actorId};const [rows,total]=await Promise.all([Entitlement.find(filter).sort({createdAt:-1,_id:-1}).skip((page-1)*size).limit(size).lean(),Entitlement.countDocuments(filter)]);res.json({items:rows.map(x=>({id:String(x._id),rewardId:String(x.rewardId),title:x.title,filename:x.resource.filename,mime:x.resource.mime,bytes:x.resource.bytes,createdAt:x.createdAt})),total,page,pageSize:size});});
  r.get('/redemptions',async(req,res)=>{const page=listPage(req.query,res);if(page===null)return;const filter={userId:res.locals.actorId};const [rows,total]=await Promise.all([Redemption.find(filter).sort({createdAt:-1,_id:-1}).skip((page-1)*size).limit(size).lean(),Redemption.countDocuments(filter)]);res.json({items:rows.map(x=>({id:String(x._id),entitlementId:String(x.entitlementId),title:x.title,coinCost:x.coinCost,createdAt:x.createdAt})),total,page,pageSize:size});});
- r.get('/library/:id/download',validId,rateLimit({windowMs:60000,limit:20,standardHeaders:'draft-7',legacyHeaders:false}),async(req,res)=>{const entitlement=await Entitlement.findOne({_id:req.params.id,userId:res.locals.actorId}).lean();if(!entitlement){fail(res,404,'NOT_FOUND');return;}let data:Buffer;try{data=await storage.get(entitlement.resource);}catch{fail(res,503,'STORAGE_UNAVAILABLE');return;}res.set({'Cache-Control':'private, no-store','Content-Type':'application/octet-stream','X-Content-Type-Options':'nosniff'});res.attachment(entitlement.resource.filename);res.type('application/octet-stream');res.send(data);});return r;}
+ r.get('/library/:id/download',validId,quota(60000,180),quota(60000,20,actorKey),async(req,res)=>{const entitlement=await Entitlement.findOne({_id:req.params.id,userId:res.locals.actorId}).lean();if(!entitlement){fail(res,404,'NOT_FOUND');return;}let data:Buffer;try{data=await storage.get(entitlement.resource);}catch{fail(res,503,'STORAGE_UNAVAILABLE');return;}res.set({'Cache-Control':'private, no-store','Content-Type':'application/octet-stream','X-Content-Type-Options':'nosniff'});res.attachment(entitlement.resource.filename);res.type('application/octet-stream');res.send(data);});return r;}
 export function adminRewardRoutes(storage:ResourceStorage){const r=Router();
  r.get('/rewards',async(req,res)=>{const page=listPage(req.query,res);if(page===null)return;const [rows,total]=await Promise.all([Reward.find().sort({createdAt:-1,_id:-1}).skip((page-1)*size).limit(size).lean(),Reward.countDocuments()]);res.json({items:rows.map(adminReward),total,page,pageSize:size});});
  r.post('/rewards',async(req,res)=>{const p=fields.strict().safeParse(req.body);if(!p.success){fail(res,400,'INVALID_INPUT');return;}const reward=await Reward.create({...p.data,history:[change(res.locals.actorId,'created',JSON.stringify(p.data))]});res.status(201).json(adminReward(reward));});
  r.put('/rewards/:id',validId,async(req,res)=>{const p=fields.extend({revision}).strict().safeParse(req.body);if(!p.success){fail(res,400,'INVALID_INPUT');return;}const {revision:expected,...update}=p.data;const reward=await Reward.findOneAndUpdate({_id:req.params.id,revision:expected,status:{$in:['draft','published']}},{$set:update,$inc:{revision:1},$push:{history:change(res.locals.actorId,'edited',JSON.stringify(update))}},{returnDocument:'after',runValidators:true});if(!reward){fail(res,409,'STALE_REWARD');return;}res.json(adminReward(reward));});
  // The larger body parser is scoped to authenticated admin uploads only.
- r.post('/rewards/:id/file',validId,rateLimit({windowMs:60000,limit:8,standardHeaders:'draft-7',legacyHeaders:false}),express.json({limit:'7mb',inflate:false}),async(req,res)=>{const p=z.object({revision,filename:z.string().max(120),base64:z.string().max(Math.ceil(MAX_RESOURCE_BYTES/3)*4)}).strict().safeParse(req.body);if(!p.success){fail(res,400,'INVALID_INPUT');return;}
+ r.post('/rewards/:id/file',validId,quota(60000,60),quota(60000,8,actorKey),express.json({limit:'7mb',inflate:false}),async(req,res)=>{const p=z.object({revision,filename:z.string().max(120),base64:z.string().max(Math.ceil(MAX_RESOURCE_BYTES/3)*4)}).strict().safeParse(req.body);if(!p.success){fail(res,400,'INVALID_INPUT');return;}
   const reward=await Reward.findOne({_id:req.params.id,revision:p.data.revision,status:'draft',resource:{$exists:false}}).lean();if(!reward){fail(res,409,'FILE_LOCKED');return;}
   let file:ReturnType<typeof inspectResource>;try{file=inspectResource(p.data.filename,p.data.base64);}catch(e){fail(res,400,'INVALID_FILE',e instanceof Error?e.message:messages.INVALID_FILE);return;}
-  const {data,...meta}=file;let key:string;try{key=await storage.put(data,meta.mime);}catch{fail(res,503,'STORAGE_UNAVAILABLE');return;}
-  const saved=await Reward.findOneAndUpdate({_id:reward._id,revision:reward.revision,status:'draft',resource:{$exists:false}},{$set:{resource:{...meta,key}},$inc:{revision:1},$push:{history:change(res.locals.actorId,'file_uploaded',`${meta.filename} (${meta.bytes} bytes)`)}},{returnDocument:'after',runValidators:true});if(!saved){fail(res,409,'STALE_REWARD');return;}res.json(adminReward(saved));
+  const {data,...meta}=file;
+  try{
+   const saved=await storage.attach(data,meta.mime,async(key,session)=>Reward.findOneAndUpdate(
+    {_id:reward._id,revision:reward.revision,status:'draft',resource:{$exists:false}},
+    {$set:{resource:{...meta,key}},$inc:{revision:1},$push:{history:change(res.locals.actorId,'file_uploaded',`${meta.filename} (${meta.bytes} bytes)`)}},
+    {session,returnDocument:'after',runValidators:true}));
+   if(!saved){fail(res,409,'STALE_REWARD');return;}
+   res.json(adminReward(saved));
+  }catch(error){
+   if(error instanceof FileBudgetExceeded){fail(res,409,'FILE_BUDGET_REACHED','This pilot has reached its 25 MiB file allowance. Existing library downloads remain available.');return;}
+   fail(res,503,'STORAGE_UNAVAILABLE');
+  }
  });
  r.post('/rewards/:id/publish',validId,async(req,res)=>{const p=z.object({revision}).strict().safeParse(req.body);if(!p.success){fail(res,400,'INVALID_INPUT');return;}const reward=await Reward.findOne({_id:req.params.id,revision:p.data.revision,status:'draft'}).lean();if(!reward){fail(res,409,'STALE_REWARD');return;}if(!reward.resource){fail(res,409,'FILE_REQUIRED');return;}try{await storage.get(reward.resource);}catch{fail(res,503,'STORAGE_UNAVAILABLE');return;}const saved=await Reward.findOneAndUpdate({_id:reward._id,revision:reward.revision,status:'draft'},{$set:{status:'published'},$inc:{revision:1},$push:{history:change(res.locals.actorId,'published','Published catalog item')}},{returnDocument:'after'});if(!saved){fail(res,409,'STALE_REWARD');return;}res.json(adminReward(saved));});
  r.post('/rewards/:id/archive',validId,async(req,res)=>{const p=z.object({revision}).strict().safeParse(req.body);if(!p.success){fail(res,400,'INVALID_INPUT');return;}const saved=await Reward.findOneAndUpdate({_id:req.params.id,revision:p.data.revision,status:{$in:['draft','published']}},{$set:{status:'archived'},$inc:{revision:1},$push:{history:change(res.locals.actorId,'archived','Retired from catalog; prior entitlements preserved')}},{returnDocument:'after'});if(!saved){fail(res,409,'STALE_REWARD');return;}res.json(adminReward(saved));});return r;}

@@ -1,5 +1,7 @@
 # Backup and restore runbook
 
+> **Earlier release.** For Step 23 with local staging, Resend and private MongoDB files, follow [Setup](../START-HERE.md) and [Operations](step-23-operations.md).
+
 Owner: founder or explicitly authorized operator. Initial proposed RPO 24h, RTO 4h; validate with a timed restore drill. A backup is not verified until restore has succeeded. Keep backups encrypted, access-restricted, with a documented retention period; never commit dumps or credentials to Git.
 
 ## Before Sprint 7 upgrade
