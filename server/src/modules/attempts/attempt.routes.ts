@@ -7,11 +7,12 @@ import { objectId } from '../quizzes/content.validation.js';
 import { attemptDeadline } from './attempt.rules.js';
 import { attemptView, beforeDeadline, expireIfDue, finalize, loadQuiz } from './attempt.service.js';
 const empty = z.object({}).strict();
+const answerSlots = Array.from({ length: 30 }, (_, i) => 'answers.' + i);
 const answerInput = z
   .object({
     compact: z.boolean().optional(),
     revision: z.number().int().min(0),
-    questionIndex: z.number().int().min(0).max(29),
+    questionIndex: z.number().int().min(0).max(answerSlots.length - 1),
     optionIndex: z.number().int().min(0).max(3).nullable(),
   })
   .strict();
@@ -217,17 +218,23 @@ export function attemptRoutes() {
     if (!id) return;
     const p = parse(answerInput, req.body, res);
     if (!p) return;
-    const owner = { _id: id, userId: res.locals.actorId };
+    const owner = { _id: new mongoose.Types.ObjectId(id), userId: res.locals.actorId };
+    // Construct both MongoDB filters from validated scalars and fixed server keys.
+    const revision = { $eq: Number(p.revision) };
+    const slot = answerSlots[p.questionIndex];
+    if (!slot) {
+      fail(res, 400, 'INVALID_INPUT', 'Question index is outside the quiz.');
+      return;
+    }
     // Browser already has the immutable snapshot. A compact acknowledgement
     // needs only one atomic DB operation after fresh session/owner checks.
     // No answer key, user input for timestamps, or client-provided quiz IDs.
     if (p.compact) {
-      const slot = 'answers.' + p.questionIndex;
       const updated = await Attempt.findOneAndUpdate(
         {
           ...owner,
           status: 'active',
-          revision: p.revision,
+          revision,
           [slot]: { $exists: true },
           ...beforeDeadline,
         },
@@ -285,8 +292,8 @@ export function attemptRoutes() {
       return;
     }
     const updated = await Attempt.findOneAndUpdate(
-      { ...owner, status: 'active', revision: p.revision, ...beforeDeadline },
-      { $set: { [`answers.${p.questionIndex}`]: p.optionIndex }, $inc: { revision: 1 } },
+      { ...owner, status: 'active', revision, ...beforeDeadline },
+      { $set: { [slot]: p.optionIndex }, $inc: { revision: 1 } },
       { returnDocument: 'after' },
     ).lean();
     if (!updated) {

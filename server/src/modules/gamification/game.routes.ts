@@ -106,7 +106,7 @@ export function leaderboardRoutes() {
     }
     const day = p.data.day ?? istDay(new Date()),
       page = p.data.page;
-    const quiz = await Quiz.findOne({ status: 'published', publishedDay: day })
+    const quiz = await Quiz.findOne({ status: 'published', publishedDay: { $eq: day } })
       .select('title closesAt opensAt gameSettledAt')
       .lean();
     const state = !quiz
@@ -119,7 +119,7 @@ export function leaderboardRoutes() {
             ? 'settled'
             : 'pending';
     const rows =
-      state === 'settled' ? await DailyStanding.find({ day }).sort({ rank: 1, username: 1 }).lean() : [];
+      state === 'settled' ? await DailyStanding.find({ day: { $eq: day } }).sort({ rank: 1, username: 1 }).lean() : [];
     // Explicit allowlist: never expose user IDs, emails, attempts, flags, or private balances.
     const publicRows = rows.map((s) => ({
       rank: s.rank,
@@ -149,7 +149,7 @@ export function leaderboardRoutes() {
     const week = weekStart(p.data.day ?? istDay(new Date())),
       end = shiftDay(week, 6),
       page = p.data.page;
-    const records = await DailyStanding.find({ week }).sort({ day: 1 }).lean();
+    const records = await DailyStanding.find({ week: { $eq: week } }).sort({ day: 1 }).lean();
     const totals = new Map<
       string,
       { id: string; username: string; score: number; total: number; elapsedMs: number; quizzes: number }

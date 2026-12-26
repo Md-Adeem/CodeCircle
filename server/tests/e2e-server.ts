@@ -1,6 +1,7 @@
 import { testDatabase } from './test-db.js';
 // Test-only fixture server. Never included in server production build.
 import express from 'express';
+import { rateLimit } from 'express-rate-limit';
 import mongoose from 'mongoose';
 import { randomUUID, createHash } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -113,14 +114,16 @@ async function main() {
     },
   });
   const app = express();
-  app.get('/__fixture/info', (req, res) => {
+  // These test-only endpoints sit outside the application middleware.
+  const fixtureLimit = rateLimit({ windowMs: 60_000, limit: 30, legacyHeaders: false });
+  app.get('/__fixture/info', fixtureLimit, (req, res) => {
     if (req.get('X-Fixture-Secret') !== secret) {
       res.sendStatus(403);
       return;
     }
     res.json({ quizId: String(quiz._id) });
   });
-  app.post('/__fixture/close', async (req, res) => {
+  app.post('/__fixture/close', fixtureLimit, async (req, res) => {
     if (req.get('X-Fixture-Secret') !== secret) {
       res.sendStatus(403);
       return;

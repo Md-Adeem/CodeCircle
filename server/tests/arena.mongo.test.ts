@@ -115,6 +115,16 @@ suite('Mongo-backed Arena lifecycle', () => {
         .status,
     ).toBe(400);
     const target = '/attempts/' + id + '/answers';
+    for (const compact of [true, false]) {
+      const valid = { compact, revision: 0, questionIndex: 0, optionIndex: 1 };
+      for (const field of ['revision', 'questionIndex', 'optionIndex']) {
+        const result = await write(a, 'put', target, { ...valid, [field]: { invalid: true } });
+        expect(result.status).toBe(400);
+      }
+    }
+    const unchanged = await Attempt.findById(id).lean();
+    expect(unchanged?.revision).toBe(0);
+    expect(unchanged?.answers).toEqual([null]);
     const compact = { compact: true, revision: 0, questionIndex: 0, optionIndex: 1 };
     expect((await write(b, 'put', target, compact)).status).toBe(404);
     expect((await write(a, 'put', target, { ...compact, questionIndex: 1 })).status).toBe(400);

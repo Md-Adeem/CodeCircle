@@ -32,6 +32,17 @@ for(const mode of ['local','mongo'] as const)suite('Transactional rewards with '
  it('protects uploads, draft visibility, prices, stock, balances, duplicate redemption and private downloads',async()=>{
   expect((await request(app).get('/api/v1/rewards')).status).toBe(401);expect((await get(0,'/admin/rewards')).status).toBe(403);expect((await post(3,'/rewards/000000000000000000000000/redeem',{expectedCost:60})).status).toBe(403);
   const draft=await post(3,'/admin/rewards',fields);expect(draft.status).toBe(201);expect((await get(0,'/rewards')).body.total).toBe(0);expect((await post(0,`/admin/rewards/${draft.body.id}/file`,{revision:1,filename:'x.txt',base64:'YQ=='})).status).toBe(403);
+  const draftPath='/admin/rewards/'+draft.body.id;
+  for(const revision of [{invalid:true}, [1], '1']){
+   expect((await put(3,draftPath,{...fields,revision})).status).toBe(400);
+   expect((await post(3,draftPath+'/file',{revision,filename:'x.txt',base64:'YQ=='})).status).toBe(400);
+   expect((await post(3,draftPath+'/publish',{revision})).status).toBe(400);
+   expect((await post(3,draftPath+'/archive',{revision})).status).toBe(400);
+  }
+  const unchanged=await Reward.findById(draft.body.id).lean();
+  expect(unchanged?.revision).toBe(draft.body.revision);
+  expect(unchanged?.status).toBe('draft');
+  expect(unchanged?.resource).toBeFalsy();
   const reward=await publish('First guide');const path=`/rewards/${reward.id}/redeem`;
   expect((await get(0,'/rewards')).body.items[0]).not.toHaveProperty('resource');expect((await post(2,path,{expectedCost:60})).body.error.code).toBe('INSUFFICIENT_COINS');expect((await post(0,path,{expectedCost:59})).body.error.code).toBe('PRICE_CHANGED');expect((await post(0,path,{expectedCost:60,amount:1})).status).toBe(400);
   expect((await request(app).post('/api/v1'+path).set('Cookie',`cc_session=${tokens[0]}`).send({expectedCost:60})).status).toBe(403);

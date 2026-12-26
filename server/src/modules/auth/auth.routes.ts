@@ -49,7 +49,7 @@ export function authRoutes(config:Config,getState:()=>DatabaseState){
  });
  router.post('/auth/resend',limit,identityLimit,async(req,res)=>{
   const p=resendSchema.safeParse(req.body);if(!p.success){fail(res,400,'INVALID_INPUT','Enter your email and password');return;}
-  const user=await User.findOne({email:p.data.email}).select('+passwordHash');
+  const user=await User.findOne({email:{$eq:p.data.email}}).select('+passwordHash');
   const valid=await checkPassword(p.data.password,user?.passwordHash??dummyHash);
   if(!user||!valid||user.verifiedAt){res.json({message:'If your credentials match an unverified account, you can request a new email after 60 seconds.'});return;}
   const token=newToken(),now=new Date();
@@ -68,7 +68,7 @@ export function authRoutes(config:Config,getState:()=>DatabaseState){
  });
  router.post('/auth/login',limit,identityLimit,async(req,res)=>{
   const p=loginSchema.safeParse(req.body);if(!p.success){fail(res,400,'INVALID_INPUT','Enter your email and password');return;}
-  const user=await User.findOne({email:p.data.email}).select('+passwordHash');
+  const user=await User.findOne({email:{$eq:p.data.email}}).select('+passwordHash');
   if(!await checkPassword(p.data.password,user?.passwordHash??dummyHash)||!user){fail(res,401,'INVALID_CREDENTIALS','Incorrect email or password');return;}
   if(!user.verifiedAt){fail(res,403,'EMAIL_NOT_VERIFIED','Verify your email before signing in');return;}
   let adminMfa=false,adminMfaKeyId:string|undefined;
@@ -88,7 +88,7 @@ export function authRoutes(config:Config,getState:()=>DatabaseState){
   const p=z.object({email:emailSchema}).strict().safeParse(req.body);if(!p.success){fail(res,400,'INVALID_INPUT','Enter a valid email');return;}
   const message='If a verified account exists, a reset link will be sent. Check your inbox.';
   const token=newToken(),now=new Date();
-  const user=await User.findOneAndUpdate({email:p.data.email,verifiedAt:{$ne:null},$or:[{resetSentAt:{$exists:false}},{resetSentAt:{$lte:new Date(now.getTime()-60_000)}}]},{$set:{resetHash:digest(token),resetExpiresAt:new Date(now.getTime()+VERIFY_MS),resetSentAt:now}});
+  const user=await User.findOneAndUpdate({email:{$eq:p.data.email},verifiedAt:{$ne:null},$or:[{resetSentAt:{$exists:false}},{resetSentAt:{$lte:new Date(now.getTime()-60_000)}}]},{$set:{resetHash:digest(token),resetExpiresAt:new Date(now.getTime()+VERIFY_MS),resetSentAt:now}});
   if(!user){res.json({message});return;}
   try{const result=await mail(p.data.email,token,'reset');res.json({message,...result});}catch{log('warn','password_reset_delivery_failed');res.json({message});}
  });
