@@ -62,7 +62,7 @@ Create one dedicated account per project with `readWrite` on just its named data
 Copy each SRV URI from Connect → Drivers. Percent-encode any reserved password characters. Insert the explicit database name before the question mark. Keep majority writes and TLS. Use this placeholder shape for staging.
 
 ```text
-mongodb+srv://USERNAME:ENCODED_PASSWORD@CLUSTER.mongodb.net/codecircle_staging?retryWrites=true&w=majority
+<ATLAS_STAGING_CONNECTION_STRING>
 ```
 
 Record the actual hostname separately as `CC_ATLAS_HOST`. It includes `.mongodb.net` and excludes the scheme, user, password, path and query. Verify each hostname against its project dashboard. Code can compare it with the URI but cannot prove which project you intended.

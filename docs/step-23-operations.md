@@ -88,7 +88,7 @@ age-keygen -y "$HOME\codecircle.agekey"
 Only the public `age1…` recipient is needed for a backup. Create a dedicated read-only account for `codecircle_prod`, allowlist the operator IP temporarily and save a UTF-8 file named `cc-backup.private.json` outside the repository. Give only the owner access on Windows, or use `chmod 600` for the config and identity on Unix. Use a restricted directory for output. The JSON file should contain only the URI. Replace the placeholders.
 
 ```json
-{"uri":"mongodb+srv://USERNAME:ENCODED_PASSWORD@CLUSTER.mongodb.net/codecircle_prod?retryWrites=true&w=majority"}
+{"uri":"<ATLAS_PRODUCTION_CONNECTION_STRING>"}
 ```
 
 1. Confirm the last event has settled and that there are no open attempts or imminent quizzes. Record user, attempt, resource and transaction counts, total file bytes and a sample of balances for comparison. Announce downtime.

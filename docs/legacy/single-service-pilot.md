@@ -66,7 +66,7 @@ git push -u origin pilot/free
 3. Under Connect → Drivers → Node.js, copy the SRV connection string privately. Use the actual cluster hostname, an encoded username and password, and the explicit database name directly before the question mark. Keep TLS verification on. A placeholder shape follows.
 
 ```text
-mongodb+srv://USERNAME:ENCODED_PASSWORD@CLUSTER.mongodb.net/codecircle_pilot?retryWrites=true&w=majority
+<ATLAS_PILOT_CONNECTION_STRING>
 ```
 
 4. Keep that value for `MONGODB_URI` in Render. The first successful startup creates the collections and indexes. Use a separate empty database for this pilot. Never point `TEST_MONGODB_URI` at it. No existing S3 or local file contents move automatically.
