@@ -43,6 +43,11 @@ for(const mode of ['local','mongo'] as const)suite('Transactional rewards with '
   expect(unchanged?.revision).toBe(draft.body.revision);
   expect(unchanged?.status).toBe('draft');
   expect(unchanged?.resource).toBeFalsy();
+  const edit={...fields,revision:draft.body.revision,title:'Revised guide',coinCost:55,stock:3};
+  expect((await put(3,draftPath,{...edit,status:'published'})).status).toBe(400);
+  const edited=await put(3,draftPath,edit);
+  expect(edited.status).toBe(200);
+  expect(edited.body).toMatchObject({title:edit.title,coinCost:55,stock:3,status:'draft',revision:edit.revision+1});
   const reward=await publish('First guide');const path=`/rewards/${reward.id}/redeem`;
   expect((await get(0,'/rewards')).body.items[0]).not.toHaveProperty('resource');expect((await post(2,path,{expectedCost:60})).body.error.code).toBe('INSUFFICIENT_COINS');expect((await post(0,path,{expectedCost:59})).body.error.code).toBe('PRICE_CHANGED');expect((await post(0,path,{expectedCost:60,amount:1})).status).toBe(400);
   expect((await request(app).post('/api/v1'+path).set('Cookie',`cc_session=${tokens[0]}`).send({expectedCost:60})).status).toBe(403);

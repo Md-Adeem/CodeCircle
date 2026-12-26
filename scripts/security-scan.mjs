@@ -1,4 +1,4 @@
-import {readdirSync,readFileSync,statSync} from 'node:fs';
+import {readdirSync,readFileSync,openSync,closeSync,fstatSync,constants} from 'node:fs';
 import {relative,resolve} from 'node:path';
 const root=process.cwd();
 const ignored=new Set(['node_modules','.git','dist','coverage','playwright-report','test-results','.private-resources','.ci-reports']);
@@ -21,8 +21,14 @@ function scan(dir){
   if(e.isDirectory()){scan(path);continue;}
   if((/^\.env(?:\.|$)/.test(e.name)||/\.env$/i.test(e.name))&&e.name!=='.env.example'){failures.push(rel+': local secret file present (remove from clean source tree)');continue;}
   if(/\.(?:private\.json|archive\.age(?:\..*)?|agekey|pem)$/i.test(e.name)){failures.push(rel+': private operator file present');continue;}
-  if(statSync(path).size>4*1024*1024||!/\.(?:ts|tsx|js|mjs|cjs|json|yml|yaml|md|html|txt|env|example|ps1|sh)$/i.test(e.name))continue;
-  let data=readFileSync(path,'utf8');
+  if(!e.isFile()||!/\.(?:ts|tsx|js|mjs|cjs|json|yml|yaml|md|html|txt|env|example|ps1|sh)$/i.test(e.name))continue;
+  const fd=openSync(path,constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+  let data;
+  try{
+   const info=fstatSync(fd);
+   if(!info.isFile()||info.size>4*1024*1024)continue;
+   data=readFileSync(fd,'utf8');
+  }finally{closeSync(fd);}
   if(rel==='scripts/security-scan.mjs')continue; // scanner's own patterns, not application runtime
   for(const [name,pattern] of signatures){
    if(name==='MongoDB credential URL'){

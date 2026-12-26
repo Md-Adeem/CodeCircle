@@ -35,7 +35,13 @@ export function libraryRoutes(storage:ResourceStorage){const r=Router();r.use(['
 export function adminRewardRoutes(storage:ResourceStorage){const r=Router();
  r.get('/rewards',async(req,res)=>{const page=listPage(req.query,res);if(page===null)return;const [rows,total]=await Promise.all([Reward.find().sort({createdAt:-1,_id:-1}).skip((page-1)*size).limit(size).lean(),Reward.countDocuments()]);res.json({items:rows.map(adminReward),total,page,pageSize:size});});
  r.post('/rewards',async(req,res)=>{const p=fields.strict().safeParse(req.body);if(!p.success){fail(res,400,'INVALID_INPUT');return;}const reward=await Reward.create({...p.data,history:[change(res.locals.actorId,'created',JSON.stringify(p.data))]});res.status(201).json(adminReward(reward));});
- r.put('/rewards/:id',validId,async(req,res)=>{const p=fields.extend({revision}).strict().safeParse(req.body);if(!p.success){fail(res,400,'INVALID_INPUT');return;}const {revision:expected,...update}=p.data;const reward=await Reward.findOneAndUpdate({_id:res.locals.resourceId,revision:{$eq:Number(expected)},status:{$in:['draft','published']}},{$set:update,$inc:{revision:1},$push:{history:change(res.locals.actorId,'edited',JSON.stringify(update))}},{returnDocument:'after',runValidators:true});if(!reward){fail(res,409,'STALE_REWARD');return;}res.json(adminReward(reward));});
+ r.put('/rewards/:id',validId,async(req,res)=>{const p=fields.extend({revision}).strict().safeParse(req.body);if(!p.success){fail(res,400,'INVALID_INPUT');return;}const fieldsToSave=p.data;
+  const expected=fieldsToSave.revision;
+  const update={
+   title:String(fieldsToSave.title),description:String(fieldsToSave.description),
+   category:String(fieldsToSave.category),coinCost:Number(fieldsToSave.coinCost),stock:Number(fieldsToSave.stock)
+  };
+  const reward=await Reward.findOneAndUpdate({_id:res.locals.resourceId,revision:{$eq:Number(expected)},status:{$in:['draft','published']}},{$set:update,$inc:{revision:1},$push:{history:change(res.locals.actorId,'edited',JSON.stringify(update))}},{returnDocument:'after',runValidators:true});if(!reward){fail(res,409,'STALE_REWARD');return;}res.json(adminReward(reward));});
  // The larger body parser is scoped to authenticated admin uploads only.
  r.post('/rewards/:id/file',validId,quota(60000,60),quota(60000,8,actorKey),express.json({limit:'7mb',inflate:false}),async(req,res)=>{const p=z.object({revision,filename:z.string().max(120),base64:z.string().max(Math.ceil(MAX_RESOURCE_BYTES/3)*4)}).strict().safeParse(req.body);if(!p.success){fail(res,400,'INVALID_INPUT');return;}
   const reward=await Reward.findOne({_id:res.locals.resourceId,revision:{$eq:Number(p.data.revision)},status:'draft',resource:{$exists:false}}).lean();if(!reward){fail(res,409,'FILE_LOCKED');return;}

@@ -1,9 +1,9 @@
 // Run from an operator machine. The database URI is supplied to mongodump
 // via a private config file. Plain archives never pass through a shell or disk.
 import { spawn } from 'node:child_process';
-import { createReadStream, createWriteStream } from 'node:fs';
-import { stat, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
-import { resolve, join, relative, isAbsolute, sep } from 'node:path';
+import { constants, createReadStream, createWriteStream } from 'node:fs';
+import { open, mkdtemp, stat, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
+import { dirname, resolve, join, relative, isAbsolute, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pipeline } from 'node:stream/promises';
 import { createHash, randomUUID } from 'node:crypto';
@@ -55,11 +55,18 @@ async function backup() {
   check(CC_WRITES_PAUSED === 'yes' && /^age1[a-z0-9]{58}$/.test(CC_AGE_RECIPIENT ?? ''));
   const config = await outside(CC_BACKUP_CONFIG),
     dest = await outside(CC_BACKUP_DIR);
-  const info = await stat(config);
-  check(info.isFile() && (process.platform === 'win32' || (info.mode & 0o077) === 0));
   check((await stat(dest)).isDirectory());
-  // JSON is also valid YAML for the database tools. Accept exactly the URI option.
-  const json = JSON.parse(await readFile(config, 'utf8'));
+  // Inspect and read one open file, even if another process replaces the path.
+  const handle = await open(config, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+  let json;
+  try {
+    const info = await handle.stat();
+    check(info.isFile() && info.size <= 65536);
+    check(process.platform === 'win32' || (info.uid === process.getuid() && (info.mode & 0o077) === 0));
+    json = JSON.parse(await handle.readFile('utf8'));
+  } finally {
+    await handle.close();
+  }
   check(Object.keys(json).join(',') === 'uri' && typeof json.uri === 'string');
   const db = new URL(json.uri);
   check(db.pathname === '/' + source && db.hostname === CC_BACKUP_HOST && !db.hash);
@@ -77,11 +84,20 @@ async function backup() {
   );
   const temp = file + '.partial';
   try {
-    await transfer(
-      ['mongodump', ['--config=' + config, '--db=' + source, '--archive', '--gzip', '--quiet']],
-      ['age', ['--encrypt', '--recipient', CC_AGE_RECIPIENT]],
-      temp,
-    );
+    // mongodump accepts a path. Give it only the validated URI in a new
+    // private directory beside the operator's owner-only config.
+    const dir = await mkdtemp(join(dirname(config), '.cc-dump-'));
+    try {
+      const snapshot = join(dir, 'config.json');
+      await writeFile(snapshot, JSON.stringify({ uri: json.uri }), { mode: 0o600, flag: 'wx' });
+      await transfer(
+        ['mongodump', ['--config=' + snapshot, '--db=' + source, '--archive', '--gzip', '--quiet']],
+        ['age', ['--encrypt', '--recipient', CC_AGE_RECIPIENT]],
+        temp,
+      );
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
     check((await stat(temp)).size > 0);
     const sum = await digest(temp);
     await writeFile(file + '.sha256', sum + '\n', { mode: 0o600, flag: 'wx' });
