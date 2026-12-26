@@ -1,5 +1,7 @@
 # CodeCircle — Sprint 1 architecture
 
+> **Earlier release.** For Step 23 with local staging, Resend and private MongoDB files, follow [Setup](../START-HERE.md) and [Operations](step-23-operations.md).
+
 Source: CodeCircle Master PRD v1.0 (5 Dec 2026) and the agreed Orange Edition HLD. This document records design decisions; later-sprint contracts are not implemented endpoints.
 
 ## Scope

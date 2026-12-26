@@ -1,5 +1,7 @@
 # Founder pilot checklist — 60-student CodeCircle community
 
+> **Earlier release.** For Step 23 with local staging, Resend and private MongoDB files, follow [Setup](../START-HERE.md) and [Operations](step-23-operations.md).
+
 Use the existing WhatsApp community. Do not invite anyone until the launch runbook's release gates pass. Choose an adult/college cohort initially; agree age policy and applicable privacy requirements before expanding. The registration code gates signups but is shared, not per-student invitation tracking.
 
 ## Before invitations

@@ -1,3 +1,4 @@
+import {testDatabase} from './test-db.js';
 import { beforeAll,afterAll,describe,it,expect } from 'vitest';
 import request from 'supertest';
 import mongoose from 'mongoose';
@@ -6,7 +7,7 @@ import { createApp } from '../src/app.js';
 import { readConfig } from '../src/config/env.js';
 import { User } from '../src/modules/users/user.model.js';
 import { Session } from '../src/modules/auth/session.model.js';
-const uri=process.env.TEST_MONGODB_URI;
+const uri=testDatabase();
 // Run only with an explicit TEST_MONGODB_URI pointing to a disposable test server/cluster.
 // A uniquely named test database is created and deleted; the URI's database is never dropped.
 const suite=uri?describe:describe.skip;

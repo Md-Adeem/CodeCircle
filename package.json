@@ -1,13 +1,13 @@
 {
   "name": "codecircle",
-  "version": "0.8.0",
+  "version": "0.9.0-beta.1",
   "private": true,
   "workspaces": [
     "client",
     "server"
   ],
   "engines": {
-    "node": ">=22.12.0",
+    "node": ">=22.12.0 <23",
     "npm": ">=10"
   },
   "scripts": {
@@ -20,7 +20,17 @@
     "check:production": "npm run check:production -w @codecircle/server",
     "configure:vercel": "node scripts/configure-vercel.mjs",
     "smoke:production": "node scripts/smoke.mjs",
-    "beta:secrets": "node scripts/generate-beta-secrets.mjs"
+    "beta:secrets": "node scripts/generate-beta-secrets.mjs",
+    "test:baseline": "node --experimental-strip-types --test tests/*.test.mjs",
+    "security:scan": "node scripts/security-scan.mjs",
+    "verify:release": "node scripts/verify-release.mjs",
+    "test:ci": "node scripts/ci-tests.mjs",
+    "test:e2e:ci": "node scripts/ci-browser-tests.mjs",
+    "build:pilot": "npm run verify:release && npm run build && node scripts/check-pilot-build.mjs",
+    "build:api": "npm run verify:release && npm run build -w @codecircle/server",
+    "build:web": "npm run verify:release && node scripts/verify-vercel.mjs && npm run build -w @codecircle/client",
+    "backup": "node scripts/vault.mjs backup",
+    "restore:drill": "node scripts/vault.mjs restore"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",

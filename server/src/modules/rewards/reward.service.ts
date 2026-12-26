@@ -14,7 +14,7 @@ export async function redeemReward(userId:Types.ObjectId,rewardId:string,expecte
   const reward=await Reward.findById(rewardId).session(session).lean();if(!reward||!reward.resource)throw new RewardError('REWARD_UNAVAILABLE',404);
   const rejection=redemptionCheck(reward.status,reward.stock,reward.coinCost,expectedCost,user.coins??0);if(rejection)throw new RewardError(rejection);
   const redemptionId=new Types.ObjectId(),entitlementId=new Types.ObjectId();
-  const inventory=await Reward.updateOne({_id:reward._id,status:'published',revision:reward.revision,coinCost:expectedCost,stock:{$gte:1}},{$inc:{stock:-1,redeemedCount:1,revision:1}},{session});if(inventory.modifiedCount!==1)throw new RewardError('REWARD_CHANGED');
+  const inventory=await Reward.updateOne({_id:reward._id,status:'published',revision:reward.revision,coinCost:{$eq:reward.coinCost},stock:{$gte:1}},{$inc:{stock:-1,redeemedCount:1,revision:1}},{session});if(inventory.modifiedCount!==1)throw new RewardError('REWARD_CHANGED');
   const debit=await User.updateOne({_id:userId,role:'student',verifiedAt:{$ne:null},coins:{$gte:reward.coinCost}},{$inc:{coins:-reward.coinCost}},{session});if(debit.modifiedCount!==1)throw new RewardError('INSUFFICIENT_COINS');
   const day=istDay(new Date());
   await Redemption.create([{_id:redemptionId,userId,rewardId:reward._id,title:reward.title,coinCost:reward.coinCost,entitlementId}],{session});

@@ -1,5 +1,7 @@
 # CodeCircle v0.8.0 — private beta launch runbook
 
+> **Earlier release.** For Step 23 with local staging, Resend and private MongoDB files, follow [Setup](../START-HERE.md) and [Operations](step-23-operations.md).
+
 **Status: source release, not deployed or approved for public launch.** This runbook implements the Master PRD v1.0 P0 core loop and Orange Edition HLD. P1 interviews, lessons and leagues and P2 AI, payments and social features stay out of scope. Start with the existing WhatsApp community (~60 students). The founder is the release owner until named delegates are assigned. All proposed thresholds and policies require founder approval.
 
 ## 1. Release order and Windows setup

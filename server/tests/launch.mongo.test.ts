@@ -1,3 +1,4 @@
+import {testDatabase} from './test-db.js';
 import {beforeAll,afterAll,describe,it,expect} from 'vitest';
 import request from 'supertest';
 import mongoose from 'mongoose';
@@ -12,7 +13,7 @@ import {Attempt} from '../src/modules/attempts/attempt.model.js';
 import {DailyStanding,CoinTransaction} from '../src/modules/gamification/game.models.js';
 import {Redemption} from '../src/modules/rewards/reward.models.js';
 import {totpAt} from '../src/modules/security/totp.js';
-const uri=process.env.TEST_MONGODB_URI,suite=uri?describe:describe.skip;
+const uri=testDatabase(),suite=uri?describe:describe.skip;
 suite('Pilot admin MFA (isolated database)',()=>{const name='codecircle_launch_test_'+randomUUID().replace(/-/g,''),email='founder@codecircle.test',password='LongPassword123!',secret='GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';const app=createApp(readConfig({NODE_ENV:'test',ADMIN_TOTP_SECRETS_JSON:JSON.stringify({[email]:secret})}),()=>mongoose.connection.readyState===1?'connected':'disconnected');
  const login=(totp?:string)=>request(app).post('/api/v1/auth/login').set('Origin','http://localhost:5173').set('X-CodeCircle-Request','1').send({email,password,...(totp?{totp}:{})});
  beforeAll(async()=>{await mongoose.connect(uri!,{dbName:name});await Promise.all([User.init(),Session.init(),Quiz.init(),Attempt.init(),DailyStanding.init(),CoinTransaction.init(),Redemption.init()]);await User.create({email,username:'PilotFounder',usernameKey:'pilotfounder',passwordHash:await hashPassword(password),role:'admin',verifiedAt:new Date()});},30000);

@@ -1,5 +1,7 @@
 # Pre-beta release gates — Sprint 7
 
+> **Earlier release.** For Step 23 with local staging, Resend and private MongoDB files, follow [Setup](../START-HERE.md) and [Operations](step-23-operations.md).
+
 No launch sign-off is implied by this ZIP. PRD targets: 60 concurrent students, ordinary API staging p95 under 500 ms, zero duplicate coin payouts and zero negative balances. Measure real staging with the same hosting, database region and workload; the included in-process test is only a first concurrency check.
 
 | Gate | Evidence required |

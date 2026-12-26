@@ -1,5 +1,10 @@
 import {readFileSync,writeFileSync} from 'node:fs';
-const url=new URL(process.argv[2]??'');
-if(url.protocol!=='https:'||url.username||url.password||url.pathname!=='/'||url.search||url.hash||!url.hostname.endsWith('.onrender.com'))throw new Error('Supply the actual HTTPS Render service origin (onrender.com)');
-const config=JSON.parse(readFileSync(new URL('../vercel.json',import.meta.url),'utf8'));config.rewrites[0].destination=`${url.origin}/api/:path*`;
-writeFileSync(new URL('../vercel.json',import.meta.url),JSON.stringify(config,null,2)+'\n');console.log('Vercel API proxy configured; review and commit vercel.json.');
+import {expectedOrigin,renderOrigin,checkVercel} from './deployment-policy.mjs';
+const url=renderOrigin(process.argv[2]);
+if(url!==expectedOrigin(process.env))throw Error('Requested origin does not match independent environment mapping');
+const file=new URL('../vercel.json',import.meta.url);
+const config=JSON.parse(readFileSync(file,'utf8'));
+config.rewrites[0].destination=url+'/api/:path*';
+checkVercel(config,process.env);
+writeFileSync(file,JSON.stringify(config,null,2)+'\n');
+console.log('Vercel API proxy configured for the selected environment; review and commit the change.');
