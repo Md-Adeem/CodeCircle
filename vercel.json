@@ -7,7 +7,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://replace-me.invalid/api/:path*"
+      "destination": "https://codecircle-api.onrender.com/api/:path*"
     },
     {
       "source": "/(.*)",
